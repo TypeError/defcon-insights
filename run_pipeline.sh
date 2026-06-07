@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # Array of DEF CON numbers
-defcons=(32 33)
+defcons=(33 34)
 
 # Loop over each DEF CON year
 for dc in "${defcons[@]}"; do
