@@ -20,12 +20,6 @@ source("defcon34/R/02_prepare_data.R")
 library(scales)
 ```
 
-This report analyzes a saved snapshot of the public DEF CON 34 schedule.
-Rendering the report does not access the network. Schedule entries longer than
-`r max_content_hours` hours are retained for schedule and concurrency counts
-but excluded from the content-hours estimate, where they usually represent
-registration, multi-day spaces, or other continuously available activities.
-
 ```{r}
 #| label: metrics
 #| include: false
@@ -98,8 +92,8 @@ sessions_by_location <- dc34_schedule |>
   filter(!is.na(location_name), location_name != "") |>
   count(location_name, sort = TRUE, name = "sessions")
 
-top_tags <- dc34_tags |>
-  count(tag_name, sort = TRUE, name = "sessions")
+top_organizations <- dc34_organizations |>
+  count(organization_name, sort = TRUE, name = "sessions")
 
 overview <- tibble(
   metric = c(
@@ -195,11 +189,32 @@ time_labels <- c(
   "3 PM", "6 PM", "9 PM"
 )
 
+dc34_colors <- c(
+  navy = "#0d294a",
+  blue = "#017FA4",
+  dark_teal = "#105F66",
+  mint = "#6CCDB8",
+  gold = "#f1b435",
+  magenta = "#E0004E"
+)
+
 theme_set(
   theme_minimal(base_size = 13) +
   theme(
+    text = element_text(color = dc34_colors[["navy"]]),
+    plot.title = element_text(
+      color = dc34_colors[["navy"]],
+      face = "bold"
+    ),
+    axis.text = element_text(color = dc34_colors[["navy"]]),
+    axis.title = element_text(color = dc34_colors[["navy"]]),
+    panel.grid.major = element_line(
+      color = alpha(dc34_colors[["mint"]], 0.38)
+    ),
     panel.grid.minor = element_blank(),
-    legend.position = "bottom"
+    legend.position = "bottom",
+    legend.text = element_text(color = dc34_colors[["navy"]]),
+    legend.title = element_text(color = dc34_colors[["navy"]])
   )
 )
 ```
@@ -214,7 +229,7 @@ theme_set(
 
 schedule_plot_data |>
   ggplot(aes(x = start_hour, y = day_label, size = plot_duration)) +
-  geom_point(alpha = 0.4, color = "#2C7FB8") +
+  geom_point(alpha = 0.45, color = dc34_colors[["blue"]]) +
   scale_x_continuous(
     breaks = time_breaks,
     labels = time_labels,
@@ -250,10 +265,10 @@ concurrency_plot_data |>
     aes(x = time_hour, y = day_label),
     inherit.aes = FALSE,
     shape = 21,
-    fill = "white",
-    color = "black",
+    fill = dc34_colors[["gold"]],
+    color = dc34_colors[["magenta"]],
     size = 3,
-    stroke = 0.8
+    stroke = 1
   ) +
   scale_x_continuous(
     breaks = time_breaks,
@@ -261,7 +276,11 @@ concurrency_plot_data |>
     limits = c(0, 24),
     expand = c(0, 0)
   ) +
-  scale_fill_viridis_c(option = "C", direction = -1) +
+  scale_fill_gradientn(
+    colors = unname(
+      dc34_colors[c("navy", "dark_teal", "blue", "mint", "gold")]
+    )
+  ) +
   labs(
     title = "When DEF CON 34 is busiest",
     x = "Local time",
@@ -275,38 +294,42 @@ Across five-minute periods with at least one active entry, the schedule averages
 **`r number(concurrency_summary$average, accuracy = 0.1)` concurrent entries**
 with a median of **`r number(concurrency_summary$median, accuracy = 0.1)`**.
 
-## Topics and places
+## Largest organizations and villages
 
 ```{r}
-#| label: fig-top-tags
-#| fig-cap: "Tags ranked by the number of schedule entries using them."
+#| label: fig-top-organizations
+#| fig-cap: >
+#|   Organizations and villages ranked by scheduled sessions. Organization
+#|   names are preserved from the schedule export.
 #| fig-width: 10
 #| fig-height: 6
 
-top_tags |>
-  slice_max(sessions, n = 12, with_ties = FALSE) |>
+top_organizations |>
+  slice_max(sessions, n = 10, with_ties = FALSE) |>
   mutate(
-    tag_name = str_squish(iconv(tag_name, to = "ASCII", sub = "")),
-    tag_name = fct_reorder(tag_name, sessions)
+    organization_name = fct_reorder(organization_name, sessions)
   ) |>
-  ggplot(aes(x = sessions, y = tag_name)) +
-  geom_col(fill = "#7A5195") +
+  ggplot(aes(x = sessions, y = organization_name)) +
+  geom_col(fill = dc34_colors[["blue"]]) +
   geom_text(
     aes(label = comma(sessions)),
     hjust = -0.15,
-    size = 3.6
+    size = 3.6,
+    color = dc34_colors[["navy"]]
   ) +
   scale_x_continuous(
     labels = comma,
     expand = expansion(mult = c(0, 0.12))
   ) +
   labs(
-    title = "Most represented tags",
-    x = "Scheduled entries",
+    title = "Largest organizations and villages",
+    x = "Scheduled sessions",
     y = NULL
   ) +
   theme(panel.grid.major.y = element_blank())
 ```
+
+## Busiest locations
 
 ```{r}
 #| label: fig-top-locations
@@ -320,11 +343,12 @@ sessions_by_location |>
   slice_max(sessions, n = 12, with_ties = FALSE) |>
   mutate(location_name = fct_reorder(location_name, sessions)) |>
   ggplot(aes(x = sessions, y = location_name)) +
-  geom_col(fill = "#EF5675") +
+  geom_col(fill = dc34_colors[["dark_teal"]]) +
   geom_text(
     aes(label = comma(sessions)),
     hjust = -0.15,
-    size = 3.6
+    size = 3.6,
+    color = dc34_colors[["navy"]]
   ) +
   scale_x_continuous(
     labels = comma,
@@ -352,16 +376,3 @@ sessions_by_day |>
 ```
 
 For richer rankings, see the [organization and location tables](table.qmd).
-
-## Method notes
-
-- The only persisted data input is `data/dc34_schedule.csv`, created by
-  `R/01_fetch_schedules.R`.
-- Times are converted from UTC to `r conference_tz`.
-- Content hours include positive durations up to `r max_content_hours` hours.
-  The `r comma(nrow(duration_review))` other records remain in schedule counts
-  and are available for in-memory review during rendering.
-- Semicolon-delimited speakers, organizations, and tags are split, trimmed, and
-  deduplicated within each schedule row before counting.
-
-Source: Hacker Tracker schedule export via info.defcon.org.
