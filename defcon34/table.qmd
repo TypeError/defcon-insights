@@ -1,0 +1,490 @@
+---
+title: "DEF CON 34 Tables"
+format:
+  html:
+    toc: true
+execute:
+  echo: false
+  warning: false
+---
+
+```{python}
+#| label: setup
+
+import polars as pl
+from great_tables import GT, loc, style
+
+
+LOCAL_TIMEZONE = "America/Los_Angeles"
+MAX_CONTENT_HOURS = 4
+TOP_ORGANIZATIONS = 15
+TOP_LOCATIONS = 15
+
+
+schedule = pl.read_csv(
+    "defcon34/data/dc34_schedule.csv",
+    schema_overrides={
+        "start_utc": pl.String,
+        "end_utc": pl.String,
+    },
+    null_values=["", "NA", "N/A"],
+    infer_schema_length=10_000,
+)
+
+schedule = (
+    schedule
+    .with_columns(
+        pl.col("session_id").cast(pl.String),
+        pl.col("start_utc")
+        .str.to_datetime(strict=False, time_zone="UTC")
+        .alias("start_utc"),
+        pl.col("end_utc")
+        .str.to_datetime(strict=False, time_zone="UTC")
+        .alias("end_utc"),
+    )
+    .with_columns(
+        pl.col("start_utc")
+        .dt.convert_time_zone(LOCAL_TIMEZONE)
+        .alias("start_pt"),
+        pl.col("end_utc")
+        .dt.convert_time_zone(LOCAL_TIMEZONE)
+        .alias("end_pt"),
+        (
+            (pl.col("end_utc") - pl.col("start_utc"))
+            .dt.total_seconds()
+            / 3600
+        ).alias("duration_hours"),
+    )
+    .with_columns(
+        pl.col("start_pt").dt.date().alias("conference_date"),
+        (
+            pl.col("duration_hours").gt(0)
+            & pl.col("duration_hours").le(MAX_CONTENT_HOURS)
+        ).alias("valid_content_duration"),
+    )
+)
+
+organizations = (
+    schedule
+    .select(
+        "session_id",
+        "organization_names",
+        "location_name",
+        "conference_date",
+        "duration_hours",
+        "valid_content_duration",
+    )
+    .with_columns(
+        pl.col("organization_names")
+        .fill_null("")
+        .str.split(";")
+        .alias("organization")
+    )
+    .explode("organization")
+    .with_columns(
+        pl.col("organization").str.strip_chars(),
+        pl.when(pl.col("valid_content_duration"))
+        .then(pl.col("duration_hours"))
+        .otherwise(0.0)
+        .alias("counted_hours"),
+    )
+    .filter(
+        pl.col("organization").is_not_null()
+        & pl.col("organization").ne("")
+    )
+    .unique(
+        subset=["session_id", "organization"],
+        keep="first",
+        maintain_order=True,
+    )
+)
+
+speakers = (
+    schedule
+    .select("session_id", "speaker_names")
+    .with_columns(
+        pl.col("speaker_names")
+        .fill_null("")
+        .str.split(";")
+        .alias("speaker")
+    )
+    .explode("speaker")
+    .with_columns(pl.col("speaker").str.strip_chars())
+    .filter(
+        pl.col("speaker").is_not_null()
+        & pl.col("speaker").ne("")
+    )
+    .unique(
+        subset=["session_id", "speaker"],
+        keep="first",
+        maintain_order=True,
+    )
+)
+
+locations = (
+    schedule
+    .select(
+        "session_id",
+        "location_name",
+        "conference_date",
+        "duration_hours",
+        "valid_content_duration",
+    )
+    .with_columns(
+        pl.col("location_name").cast(pl.String).str.strip_chars(),
+        pl.when(pl.col("valid_content_duration"))
+        .then(pl.col("duration_hours"))
+        .otherwise(0.0)
+        .alias("counted_hours"),
+    )
+    .filter(
+        pl.col("location_name").is_not_null()
+        & pl.col("location_name").ne("")
+    )
+    .unique(
+        subset=["session_id", "location_name"],
+        keep="first",
+        maintain_order=True,
+    )
+)
+
+conference_days = {
+    date.strftime("%a"): date
+    for date in (
+        schedule
+        .get_column("conference_date")
+        .drop_nulls()
+        .unique()
+        .sort()
+        .to_list()
+    )
+}
+
+day_labels = list(conference_days)
+activity_heading = f"{day_labels[0]}–{day_labels[-1]}"
+
+organization_daily = (
+    organizations
+    .group_by("organization")
+    .agg(
+        [
+            pl.col("session_id")
+            .filter(pl.col("conference_date") == date_value)
+            .n_unique()
+            .alias(label)
+            for label, date_value in conference_days.items()
+        ]
+    )
+    .with_columns(
+        pl.concat_str(
+            [
+                pl.col(label).cast(pl.String)
+                for label in day_labels
+            ],
+            separator=" ",
+        )
+        .alias("daily_activity")
+    )
+    .select("organization", "daily_activity")
+)
+
+location_daily = (
+    locations
+    .group_by("location_name")
+    .agg(
+        [
+            pl.col("session_id")
+            .filter(pl.col("conference_date") == date_value)
+            .n_unique()
+            .alias(label)
+            for label, date_value in conference_days.items()
+        ]
+    )
+    .with_columns(
+        pl.concat_str(
+            [
+                pl.col(label).cast(pl.String)
+                for label in day_labels
+            ],
+            separator=" ",
+        )
+        .alias("daily_activity")
+    )
+    .select("location_name", "daily_activity")
+)
+
+organization_data = (
+    organizations
+    .group_by("organization")
+    .agg(
+        pl.col("session_id").n_unique().alias("sessions"),
+        pl.col("counted_hours").sum().alias("scheduled_hours"),
+        pl.col("location_name")
+        .drop_nulls()
+        .n_unique()
+        .alias("locations"),
+    )
+    .join(
+        organizations
+        .select("session_id", "organization")
+        .join(speakers, on="session_id", how="left")
+        .group_by("organization")
+        .agg(
+            pl.col("speaker")
+            .drop_nulls()
+            .n_unique()
+            .alias("speakers")
+        ),
+        on="organization",
+        how="left",
+    )
+    .join(
+        organization_daily,
+        on="organization",
+        how="left",
+    )
+    .with_columns(
+        pl.col("speakers").fill_null(0).cast(pl.Int64),
+    )
+    .sort(
+        ["sessions", "scheduled_hours", "organization"],
+        descending=[True, True, False],
+    )
+    .head(TOP_ORGANIZATIONS)
+)
+
+location_data = (
+    locations
+    .group_by("location_name")
+    .agg(
+        pl.col("session_id").n_unique().alias("sessions"),
+        pl.col("counted_hours").sum().alias("scheduled_hours"),
+    )
+    .join(
+        locations
+        .select("session_id", "location_name")
+        .join(
+            organizations.select(
+                "session_id",
+                "organization",
+            ),
+            on="session_id",
+            how="left",
+        )
+        .group_by("location_name")
+        .agg(
+            pl.col("organization")
+            .drop_nulls()
+            .n_unique()
+            .alias("organizations")
+        ),
+        on="location_name",
+        how="left",
+    )
+    .join(
+        locations
+        .select("session_id", "location_name")
+        .join(
+            speakers,
+            on="session_id",
+            how="left",
+        )
+        .group_by("location_name")
+        .agg(
+            pl.col("speaker")
+            .drop_nulls()
+            .n_unique()
+            .alias("speakers")
+        ),
+        on="location_name",
+        how="left",
+    )
+    .join(
+        location_daily,
+        on="location_name",
+        how="left",
+    )
+    .with_columns(
+        pl.col("organizations").fill_null(0).cast(pl.Int64),
+        pl.col("speakers").fill_null(0).cast(pl.Int64),
+    )
+    .sort(
+        ["sessions", "scheduled_hours", "location_name"],
+        descending=[True, True, False],
+    )
+    .head(TOP_LOCATIONS)
+)
+```
+
+## Largest organizations and villages
+
+```{python}
+#| label: tbl-organizations
+#| tbl-cap: "Organizations and villages ranked by scheduled sessions."
+
+organization_table = (
+    GT(organization_data)
+    .tab_header(
+        title="Largest Organizations and Villages",
+        subtitle=(
+            "Ranked by scheduled sessions. "
+            f"Hours exclude non-positive records and records longer than "
+            f"{MAX_CONTENT_HOURS} hours."
+        ),
+    )
+    .cols_label(
+        organization="Organization / Village",
+        sessions="Sessions",
+        scheduled_hours="Hours",
+        speakers="Speakers",
+        locations="Locations",
+        daily_activity=activity_heading,
+    )
+    .fmt_integer(
+        columns=[
+            "sessions",
+            "speakers",
+            "locations",
+        ]
+    )
+    .fmt_number(
+        columns="scheduled_hours",
+        decimals=1,
+    )
+    .fmt_nanoplot(columns="daily_activity")
+    .cols_align(
+        align="left",
+        columns="organization",
+    )
+    .cols_align(
+        align="center",
+        columns=[
+            "sessions",
+            "scheduled_hours",
+            "speakers",
+            "locations",
+            "daily_activity",
+        ],
+    )
+    .cols_width(
+        organization="34%",
+        sessions="11%",
+        scheduled_hours="10%",
+        speakers="11%",
+        locations="11%",
+        daily_activity="18%",
+    )
+    .tab_style(
+        style=style.text(weight="bold"),
+        locations=loc.body(columns="organization"),
+    )
+    .tab_options(
+        table_font_names=[
+            "Atkinson Hyperlegible",
+            "Arial",
+            "sans-serif",
+        ],
+        table_font_size="15px",
+        heading_title_font_size="22px",
+        heading_subtitle_font_size="14px",
+        column_labels_font_weight="bold",
+        data_row_padding="8px",
+        table_width="100%",
+    )
+    .tab_source_note(
+        source_note=(
+            "Speakers are counted uniquely within each organization. "
+            "The nanoplot shows session counts by local start date."
+        )
+    )
+)
+
+organization_table
+```
+
+## Busiest locations
+
+```{python}
+#| label: tbl-locations
+#| tbl-cap: "Locations ranked by scheduled sessions."
+
+location_table = (
+    GT(location_data)
+    .tab_header(
+        title="Busiest DEF CON 34 Locations",
+        subtitle=(
+            "Ranked by scheduled sessions. "
+            f"Hours exclude non-positive records and records longer than "
+            f"{MAX_CONTENT_HOURS} hours."
+        ),
+    )
+    .cols_label(
+        location_name="Location",
+        sessions="Sessions",
+        scheduled_hours="Hours",
+        organizations="Organizations",
+        speakers="Speakers",
+        daily_activity=activity_heading,
+    )
+    .fmt_integer(
+        columns=[
+            "sessions",
+            "organizations",
+            "speakers",
+        ]
+    )
+    .fmt_number(
+        columns="scheduled_hours",
+        decimals=1,
+    )
+    .fmt_nanoplot(columns="daily_activity")
+    .cols_align(
+        align="left",
+        columns="location_name",
+    )
+    .cols_align(
+        align="center",
+        columns=[
+            "sessions",
+            "scheduled_hours",
+            "organizations",
+            "speakers",
+            "daily_activity",
+        ],
+    )
+    .cols_width(
+        location_name="34%",
+        sessions="10%",
+        scheduled_hours="10%",
+        organizations="13%",
+        speakers="10%",
+        daily_activity="18%",
+    )
+    .tab_style(
+        style=style.text(weight="bold"),
+        locations=loc.body(columns="location_name"),
+    )
+    .tab_options(
+        table_font_names=[
+            "Atkinson Hyperlegible",
+            "Arial",
+            "sans-serif",
+        ],
+        table_font_size="15px",
+        heading_title_font_size="22px",
+        heading_subtitle_font_size="14px",
+        column_labels_font_weight="bold",
+        data_row_padding="8px",
+        table_width="100%",
+    )
+    .tab_source_note(
+        source_note=(
+            "Organizations and speakers are counted uniquely "
+            "within each location. The nanoplot shows session "
+            "counts by local start date."
+        )
+    )
+)
+
+location_table
+```

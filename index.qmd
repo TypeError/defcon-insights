@@ -1,0 +1,12 @@
+---
+title: "DEF CON Insights"
+---
+
+Data-driven views of DEF CON schedules, communities, and conference activity.
+
+## Reports
+
+### [DEF CON 34 by the Numbers](defcon34/)
+
+An analysis of the scale, schedule density, speakers, organizations, tags,
+and locations represented at DEF CON 34.

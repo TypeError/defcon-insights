@@ -1,0 +1,28 @@
+project:
+  type: website
+  output-dir: _site
+  execute-dir: project
+
+website:
+  title: "DEF CON Insights"
+  site-url: "https://derailable.com"
+  navbar:
+    left:
+      - href: index.qmd
+        text: Home
+      - href: defcon34/index.qmd
+        text: DEF CON 34
+    right:
+      - icon: github
+        href: https://github.com/derailable/defcon-insights
+
+format:
+  html:
+    theme: cosmo
+    css: styles.css
+    toc: true
+
+execute:
+  freeze: false
+  warning: false
+  message: false
