@@ -12,7 +12,7 @@ execute:
 #| label: setup
 
 import polars as pl
-from great_tables import GT, loc, style
+from great_tables import GT, loc, style, nanoplot_options
 
 
 LOCAL_TIMEZONE = "America/Los_Angeles"
@@ -351,7 +351,14 @@ organization_table = (
         columns="scheduled_hours",
         decimals=1,
     )
-    .fmt_nanoplot(columns="daily_activity")
+    .fmt_nanoplot(columns="daily_activity", plot_type="bar",
+        autoscale=True,
+        options=nanoplot_options(
+            data_bar_stroke_color="gray",
+            data_bar_stroke_width=2,
+            data_bar_fill_color="#017FA4",
+        ),
+    )
     .cols_align(
         align="left",
         columns="organization",
