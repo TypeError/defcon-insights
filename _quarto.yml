@@ -2,6 +2,11 @@ project:
   type: website
   output-dir: _site
   execute-dir: project
+  pre-render: defcon34/R/01_fetch_schedules.R
+  render:
+    - index.qmd
+    - defcon34/index.qmd
+    - defcon34/table.qmd
 
 website:
   title: "DEF CON Insights"
