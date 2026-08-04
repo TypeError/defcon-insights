@@ -10,7 +10,7 @@ project:
 
 website:
   title: "DEF CON Insights"
-  site-url: "https://derailable.com"
+  site-url: "https://derailable.com/defcon-insights"
   navbar:
     left:
       - href: index.qmd
