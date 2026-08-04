@@ -310,7 +310,7 @@ organization_table = (
     .fmt_nanoplot(
         columns="daily_activity",
         plot_type="bar",
-        autoscale=True,
+        autoscale=False,
         options=nanoplot_options(
             data_bar_stroke_color=DC34_COLORS["dark_teal"],
             data_bar_stroke_width=2,
@@ -407,7 +407,7 @@ location_table = (
     .fmt_nanoplot(
         columns="daily_activity",
         plot_type="bar",
-        autoscale=True,
+        autoscale=False,
         options=nanoplot_options(
             data_bar_stroke_color=DC34_COLORS["navy"],
             data_bar_stroke_width=2,
