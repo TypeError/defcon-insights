@@ -11,14 +11,27 @@ execute:
 ```{python}
 #| label: setup
 
+from datetime import date
+
 import polars as pl
 from great_tables import GT, loc, style, nanoplot_options
 
 
 LOCAL_TIMEZONE = "America/Los_Angeles"
-MAX_CONTENT_HOURS = 4
+CONFERENCE_START_DATE = date(2026, 8, 6)
+CONFERENCE_END_DATE = date(2026, 8, 9)
+MAX_SESSION_HOURS = 4
 TOP_ORGANIZATIONS = 15
 TOP_LOCATIONS = 15
+
+DC34_COLORS = {
+    "navy": "#0D294A",
+    "blue": "#017FA4",
+    "dark_teal": "#105F68",
+    "mint": "#6CCDB8",
+    "gold": "#F1B435",
+    "magenta": "#E0004E",
+}
 
 
 schedule = pl.read_csv(
@@ -52,8 +65,12 @@ schedule = (
         pl.col("start_pt").dt.date().alias("conference_date"),
         (
             pl.col("duration_hours").gt(0)
-            & pl.col("duration_hours").le(MAX_CONTENT_HOURS)
-        ).alias("valid_content_duration"),
+            & pl.col("duration_hours").le(MAX_SESSION_HOURS)
+        ).alias("valid_session_duration"),
+    )
+    .filter(
+        (pl.col("conference_date") >= CONFERENCE_START_DATE)
+        & (pl.col("conference_date") <= CONFERENCE_END_DATE)
     )
 )
 
@@ -64,7 +81,7 @@ organizations = (
         "location_name",
         "conference_date",
         "duration_hours",
-        "valid_content_duration",
+        "valid_session_duration",
     )
     .with_columns(
         pl.col("organization_names").fill_null("").str.split(";").alias("organization")
@@ -72,7 +89,7 @@ organizations = (
     .explode("organization")
     .with_columns(
         pl.col("organization").str.strip_chars(),
-        pl.when(pl.col("valid_content_duration"))
+        pl.when(pl.col("valid_session_duration"))
         .then(pl.col("duration_hours"))
         .otherwise(0.0)
         .alias("counted_hours"),
@@ -104,11 +121,11 @@ locations = (
         "location_name",
         "conference_date",
         "duration_hours",
-        "valid_content_duration",
+        "valid_session_duration",
     )
     .with_columns(
         pl.col("location_name").cast(pl.String).str.strip_chars(),
-        pl.when(pl.col("valid_content_duration"))
+        pl.when(pl.col("valid_session_duration"))
         .then(pl.col("duration_hours"))
         .otherwise(0.0)
         .alias("counted_hours"),
@@ -122,8 +139,8 @@ locations = (
 )
 
 conference_days = {
-    date.strftime("%a"): date
-    for date in (
+    day.strftime("%a"): day
+    for day in (
         schedule.get_column("conference_date").drop_nulls().unique().sort().to_list()
     )
 }
@@ -263,8 +280,8 @@ organization_table = (
         title="Largest Organizations and Villages",
         subtitle=(
             "Ranked by scheduled sessions. "
-            f"Hours exclude non-positive records and records longer than "
-            f"{MAX_CONTENT_HOURS} hours."
+            f"Hours include sessions longer than zero and no more than "
+            f"{MAX_SESSION_HOURS} hours."
         ),
     )
     .cols_label(
@@ -291,9 +308,9 @@ organization_table = (
         plot_type="bar",
         autoscale=True,
         options=nanoplot_options(
-            data_bar_stroke_color="gray",
+            data_bar_stroke_color=DC34_COLORS["navy"],
             data_bar_stroke_width=2,
-            data_bar_fill_color="#E0004E",
+            data_bar_fill_color=DC34_COLORS["magenta"],
         ),
     )
     .cols_align(
@@ -319,7 +336,7 @@ organization_table = (
         daily_activity="18%",
     )
     .tab_style(
-        style=style.text(weight="bold"),
+        style=style.text(weight="bold", color=DC34_COLORS["navy"]),
         locations=loc.body(columns="organization"),
     )
     .tab_options(
@@ -337,7 +354,8 @@ organization_table = (
     .tab_source_note(
         source_note=(
             "Speakers are counted uniquely within each organization. "
-            "The nanoplot shows session counts by local start date."
+            "The nanoplot shows session counts from Thursday through Sunday. "
+            "Each nanoplot is independently scaled to emphasize its daily pattern."
         )
     )
 )
@@ -357,8 +375,8 @@ location_table = (
         title="Busiest DEF CON 34 Locations",
         subtitle=(
             "Ranked by scheduled sessions. "
-            f"Hours exclude non-positive records and records longer than "
-            f"{MAX_CONTENT_HOURS} hours."
+            f"Hours include sessions longer than zero and no more than "
+            f"{MAX_SESSION_HOURS} hours."
         ),
     )
     .cols_label(
@@ -385,9 +403,9 @@ location_table = (
         plot_type="bar",
         autoscale=True,
         options=nanoplot_options(
-            data_bar_stroke_color="gray",
+            data_bar_stroke_color=DC34_COLORS["navy"],
             data_bar_stroke_width=2,
-            data_bar_fill_color="#105F66",
+            data_bar_fill_color=DC34_COLORS["dark_teal"],
         ),
     )
     .cols_align(
@@ -413,7 +431,7 @@ location_table = (
         daily_activity="18%",
     )
     .tab_style(
-        style=style.text(weight="bold"),
+        style=style.text(weight="bold", color=DC34_COLORS["navy"]),
         locations=loc.body(columns="location_name"),
     )
     .tab_options(
@@ -430,9 +448,9 @@ location_table = (
     )
     .tab_source_note(
         source_note=(
-            "Organizations and speakers are counted uniquely "
-            "within each location. The nanoplot shows session "
-            "counts by local start date."
+            "Organizations and speakers are counted uniquely within each location. "
+            "The nanoplot shows session counts from Thursday through Sunday. "
+            "Each nanoplot is independently scaled to emphasize its daily pattern."
         )
     )
 )
