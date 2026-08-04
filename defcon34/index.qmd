@@ -151,22 +151,24 @@ knitr::kable(
 )
 ```
 
-The schedule contains **`r comma(total_sessions)` scheduled sessions**
-representing **`r comma(total_activities)` distinct activities**. It names
+The schedule contains **`r comma(total_sessions)` scheduled sessions** across
+**`r comma(total_activities)` distinct activities**. It names
 **`r comma(n_distinct(dc34_speakers$speaker_name))` speakers** and
 **`r comma(n_distinct(dc34_organizations$organization_name))` organizations,
 villages, or communities**.
 
-The **`r comma(additional_session_slots)` additional session slots** mean
-**`r percent(additional_session_rate, accuracy = 0.1)` of scheduled sessions**
-provide another opportunity to catch an activity offered elsewhere in the
-schedule. Among sessions included in duration analysis, the median scheduled
-duration is **`r number(median_session_minutes, accuracy = 1)` minutes**.
+Of those scheduled sessions, **`r comma(additional_session_slots)` are
+additional slots beyond one per distinct activity**, representing
+**`r percent(additional_session_rate, accuracy = 0.1)` of all scheduled
+sessions**. These repeated slots give attendees another opportunity to attend
+an activity offered more than once. Among sessions included in the duration
+analysis, the median scheduled duration is
+**`r number(median_session_minutes, accuracy = 1)` minutes**.
 
-The busiest start date is **`r as.character(busiest_day$conference_day)`,
+The busiest day is **`r as.character(busiest_day$conference_day)`,
 `r format(busiest_day$conference_date, "%B %d")`**, with
-**`r comma(busiest_day$sessions)` sessions**. Peak concurrency reaches
-**`r comma(peak_concurrency$active_sessions)` active sessions** on
+**`r comma(busiest_day$sessions)` scheduled sessions**. Peak concurrency reaches
+**`r comma(peak_concurrency$active_sessions)` simultaneous sessions** on
 **`r format(peak_concurrency$timestamp, "%A, %B %d at %I:%M %p %Z")`**.
 
 ::: {.callout-note collapse="true"}
@@ -177,7 +179,13 @@ Session counts include all sessions scheduled from August 6 through August 9,
 zero and no more than `r max_session_hours` hours. Longer entries commonly
 represent open hours, training, contests, registration, or multi-day
 activities. Times are shown in Pacific Time.
+
+Distinct activities are calculated using unique `content_id` values. 
+An activity scheduled multiple times counts as one distinct activity and multiple scheduled sessions.
 :::
+
+Built from the Hacker Tracker schedule export. Explore the live DEF CON 34
+schedule at [info.defcon.org](https://info.defcon.org/defcon34).
 
 ## Schedule shape
 
