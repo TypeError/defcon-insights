@@ -32,8 +32,7 @@ schedule = pl.read_csv(
 )
 
 schedule = (
-    schedule
-    .with_columns(
+    schedule.with_columns(
         pl.col("session_id").cast(pl.String),
         pl.col("start_utc")
         .str.to_datetime(strict=False, time_zone="UTC")
@@ -43,17 +42,11 @@ schedule = (
         .alias("end_utc"),
     )
     .with_columns(
-        pl.col("start_utc")
-        .dt.convert_time_zone(LOCAL_TIMEZONE)
-        .alias("start_pt"),
-        pl.col("end_utc")
-        .dt.convert_time_zone(LOCAL_TIMEZONE)
-        .alias("end_pt"),
-        (
-            (pl.col("end_utc") - pl.col("start_utc"))
-            .dt.total_seconds()
-            / 3600
-        ).alias("duration_hours"),
+        pl.col("start_utc").dt.convert_time_zone(LOCAL_TIMEZONE).alias("start_pt"),
+        pl.col("end_utc").dt.convert_time_zone(LOCAL_TIMEZONE).alias("end_pt"),
+        ((pl.col("end_utc") - pl.col("start_utc")).dt.total_seconds() / 3600).alias(
+            "duration_hours"
+        ),
     )
     .with_columns(
         pl.col("start_pt").dt.date().alias("conference_date"),
@@ -65,8 +58,7 @@ schedule = (
 )
 
 organizations = (
-    schedule
-    .select(
+    schedule.select(
         "session_id",
         "organization_names",
         "location_name",
@@ -75,10 +67,7 @@ organizations = (
         "valid_content_duration",
     )
     .with_columns(
-        pl.col("organization_names")
-        .fill_null("")
-        .str.split(";")
-        .alias("organization")
+        pl.col("organization_names").fill_null("").str.split(";").alias("organization")
     )
     .explode("organization")
     .with_columns(
@@ -88,10 +77,7 @@ organizations = (
         .otherwise(0.0)
         .alias("counted_hours"),
     )
-    .filter(
-        pl.col("organization").is_not_null()
-        & pl.col("organization").ne("")
-    )
+    .filter(pl.col("organization").is_not_null() & pl.col("organization").ne(""))
     .unique(
         subset=["session_id", "organization"],
         keep="first",
@@ -100,20 +86,11 @@ organizations = (
 )
 
 speakers = (
-    schedule
-    .select("session_id", "speaker_names")
-    .with_columns(
-        pl.col("speaker_names")
-        .fill_null("")
-        .str.split(";")
-        .alias("speaker")
-    )
+    schedule.select("session_id", "speaker_names")
+    .with_columns(pl.col("speaker_names").fill_null("").str.split(";").alias("speaker"))
     .explode("speaker")
     .with_columns(pl.col("speaker").str.strip_chars())
-    .filter(
-        pl.col("speaker").is_not_null()
-        & pl.col("speaker").ne("")
-    )
+    .filter(pl.col("speaker").is_not_null() & pl.col("speaker").ne(""))
     .unique(
         subset=["session_id", "speaker"],
         keep="first",
@@ -122,8 +99,7 @@ speakers = (
 )
 
 locations = (
-    schedule
-    .select(
+    schedule.select(
         "session_id",
         "location_name",
         "conference_date",
@@ -137,10 +113,7 @@ locations = (
         .otherwise(0.0)
         .alias("counted_hours"),
     )
-    .filter(
-        pl.col("location_name").is_not_null()
-        & pl.col("location_name").ne("")
-    )
+    .filter(pl.col("location_name").is_not_null() & pl.col("location_name").ne(""))
     .unique(
         subset=["session_id", "location_name"],
         keep="first",
@@ -151,12 +124,7 @@ locations = (
 conference_days = {
     date.strftime("%a"): date
     for date in (
-        schedule
-        .get_column("conference_date")
-        .drop_nulls()
-        .unique()
-        .sort()
-        .to_list()
+        schedule.get_column("conference_date").drop_nulls().unique().sort().to_list()
     )
 }
 
@@ -164,8 +132,7 @@ day_labels = list(conference_days)
 activity_heading = f"{day_labels[0]}–{day_labels[-1]}"
 
 organization_daily = (
-    organizations
-    .group_by("organization")
+    organizations.group_by("organization")
     .agg(
         [
             pl.col("session_id")
@@ -177,20 +144,15 @@ organization_daily = (
     )
     .with_columns(
         pl.concat_str(
-            [
-                pl.col(label).cast(pl.String)
-                for label in day_labels
-            ],
+            [pl.col(label).cast(pl.String) for label in day_labels],
             separator=" ",
-        )
-        .alias("daily_activity")
+        ).alias("daily_activity")
     )
     .select("organization", "daily_activity")
 )
 
 location_daily = (
-    locations
-    .group_by("location_name")
+    locations.group_by("location_name")
     .agg(
         [
             pl.col("session_id")
@@ -202,39 +164,25 @@ location_daily = (
     )
     .with_columns(
         pl.concat_str(
-            [
-                pl.col(label).cast(pl.String)
-                for label in day_labels
-            ],
+            [pl.col(label).cast(pl.String) for label in day_labels],
             separator=" ",
-        )
-        .alias("daily_activity")
+        ).alias("daily_activity")
     )
     .select("location_name", "daily_activity")
 )
 
 organization_data = (
-    organizations
-    .group_by("organization")
+    organizations.group_by("organization")
     .agg(
         pl.col("session_id").n_unique().alias("sessions"),
         pl.col("counted_hours").sum().alias("scheduled_hours"),
-        pl.col("location_name")
-        .drop_nulls()
-        .n_unique()
-        .alias("locations"),
+        pl.col("location_name").drop_nulls().n_unique().alias("locations"),
     )
     .join(
-        organizations
-        .select("session_id", "organization")
+        organizations.select("session_id", "organization")
         .join(speakers, on="session_id", how="left")
         .group_by("organization")
-        .agg(
-            pl.col("speaker")
-            .drop_nulls()
-            .n_unique()
-            .alias("speakers")
-        ),
+        .agg(pl.col("speaker").drop_nulls().n_unique().alias("speakers")),
         on="organization",
         how="left",
     )
@@ -254,15 +202,13 @@ organization_data = (
 )
 
 location_data = (
-    locations
-    .group_by("location_name")
+    locations.group_by("location_name")
     .agg(
         pl.col("session_id").n_unique().alias("sessions"),
         pl.col("counted_hours").sum().alias("scheduled_hours"),
     )
     .join(
-        locations
-        .select("session_id", "location_name")
+        locations.select("session_id", "location_name")
         .join(
             organizations.select(
                 "session_id",
@@ -272,30 +218,19 @@ location_data = (
             how="left",
         )
         .group_by("location_name")
-        .agg(
-            pl.col("organization")
-            .drop_nulls()
-            .n_unique()
-            .alias("organizations")
-        ),
+        .agg(pl.col("organization").drop_nulls().n_unique().alias("organizations")),
         on="location_name",
         how="left",
     )
     .join(
-        locations
-        .select("session_id", "location_name")
+        locations.select("session_id", "location_name")
         .join(
             speakers,
             on="session_id",
             how="left",
         )
         .group_by("location_name")
-        .agg(
-            pl.col("speaker")
-            .drop_nulls()
-            .n_unique()
-            .alias("speakers")
-        ),
+        .agg(pl.col("speaker").drop_nulls().n_unique().alias("speakers")),
         on="location_name",
         how="left",
     )
@@ -349,14 +284,16 @@ organization_table = (
     )
     .fmt_number(
         columns="scheduled_hours",
-        decimals=1,
+        decimals=0,
     )
-    .fmt_nanoplot(columns="daily_activity", plot_type="bar",
+    .fmt_nanoplot(
+        columns="daily_activity",
+        plot_type="bar",
         autoscale=True,
         options=nanoplot_options(
             data_bar_stroke_color="gray",
             data_bar_stroke_width=2,
-            data_bar_fill_color="#017FA4",
+            data_bar_fill_color="#E0004E",
         ),
     )
     .cols_align(
@@ -387,7 +324,6 @@ organization_table = (
     )
     .tab_options(
         table_font_names=[
-            "Atkinson Hyperlegible",
             "Arial",
             "sans-serif",
         ],
@@ -442,9 +378,18 @@ location_table = (
     )
     .fmt_number(
         columns="scheduled_hours",
-        decimals=1,
+        decimals=0,
     )
-    .fmt_nanoplot(columns="daily_activity")
+    .fmt_nanoplot(
+        columns="daily_activity",
+        plot_type="bar",
+        autoscale=True,
+        options=nanoplot_options(
+            data_bar_stroke_color="gray",
+            data_bar_stroke_width=2,
+            data_bar_fill_color="#105F66",
+        ),
+    )
     .cols_align(
         align="left",
         columns="location_name",
@@ -473,7 +418,6 @@ location_table = (
     )
     .tab_options(
         table_font_names=[
-            "Atkinson Hyperlegible",
             "Arial",
             "sans-serif",
         ],
