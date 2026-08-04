@@ -2,7 +2,9 @@ library(tidyverse)
 library(lubridate)
 
 conference_tz <- "America/Los_Angeles"
-max_content_hours <- 4
+conference_start_date <- as_date("2026-08-06")
+conference_end_date <- as_date("2026-08-09")
+max_session_hours <- 4
 
 dc34_schedule <- read_csv(
   "defcon34/data/dc34_schedule.csv",
@@ -23,10 +25,10 @@ dc34_schedule <- read_csv(
     duration_minutes_raw = as.numeric(
       difftime(end_utc, start_utc, units = "mins")
     ),
-    duration_valid = duration_minutes_raw > 0 &
-      duration_minutes_raw <= max_content_hours * 60,
+    session_duration_valid = duration_minutes_raw > 0 &
+      duration_minutes_raw <= max_session_hours * 60,
     duration_minutes = if_else(
-      duration_valid,
+      session_duration_valid,
       duration_minutes_raw,
       NA_real_
     ),
@@ -41,8 +43,20 @@ dc34_schedule <- read_csv(
     start_hour = hour(start_pt) + minute(start_pt) / 60
   )
 
-split_schedule_field <- function(column, output_name) {
-  dc34_schedule |>
+report_schedule <- dc34_schedule |>
+  filter(
+    between(
+      conference_date,
+      conference_start_date,
+      conference_end_date
+    )
+  )
+
+duration_schedule <- report_schedule |>
+  filter(session_duration_valid)
+
+split_schedule_field <- function(data, column, output_name) {
+  data |>
     select(schedule_row_id, {{ column }}) |>
     separate_longer_delim({{ column }}, delim = ";") |>
     transmute(
@@ -53,12 +67,21 @@ split_schedule_field <- function(column, output_name) {
     distinct()
 }
 
-dc34_speakers <- split_schedule_field(speaker_names, "speaker_name")
+dc34_speakers <- split_schedule_field(
+  report_schedule,
+  speaker_names,
+  "speaker_name"
+)
 dc34_organizations <- split_schedule_field(
+  report_schedule,
   organization_names,
   "organization_name"
 )
-dc34_tags <- split_schedule_field(tag_names, "tag_name")
+dc34_tags <- split_schedule_field(
+  report_schedule,
+  tag_names,
+  "tag_name"
+)
 
-duration_review <- dc34_schedule |>
-  filter(is.na(duration_valid) | !duration_valid)
+duration_review <- report_schedule |>
+  filter(is.na(session_duration_valid) | !session_duration_valid)
