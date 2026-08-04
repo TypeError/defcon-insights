@@ -1,15 +1,10 @@
 [project]
 name = "defcon-insights"
 version = "0.1.0"
-description = "Add your description here"
+description = "Analysis and visualization of DEF CON schedule data"
 readme = "README.md"
 requires-python = ">=3.11"
-dependencies = [
-    "great-tables>=0.23.0",
-    "polars>=1.43.2",
-]
+dependencies = ["great-tables>=0.23.0", "polars>=1.43.2"]
 
 [dependency-groups]
-dev = [
-    "jupyter>=1.1.1",
-]
+dev = ["jupyter>=1.1.1"]
