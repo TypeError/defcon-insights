@@ -18,6 +18,9 @@ execute:
 source("defcon34/R/02_prepare_data.R")
 
 library(scales)
+library(lubridate)
+
+max_content_hours <- 4
 ```
 
 ```{r}
@@ -48,10 +51,11 @@ concurrency <- tibble(
     active_sessions = findInterval(
       as.numeric(timestamp),
       sort(as.numeric(scheduled_intervals$start_pt))
-    ) - findInterval(
-      as.numeric(timestamp),
-      sort(as.numeric(scheduled_intervals$end_pt))
-    ),
+    ) -
+      findInterval(
+        as.numeric(timestamp),
+        sort(as.numeric(scheduled_intervals$end_pt))
+      ),
     conference_date = as_date(timestamp),
     conference_day = wday(
       timestamp,
@@ -75,7 +79,7 @@ concurrency_summary <- active_concurrency |>
   )
 
 sessions_by_day <- dc34_schedule |>
-  filter(!is.na(conference_date)) |>
+  filter(!is.na(conference_date), duration_hours > 0) |>
   group_by(conference_date, conference_day) |>
   summarise(
     sessions = n(),
@@ -185,8 +189,14 @@ peak_plot_data <- peak_concurrency |>
 
 time_breaks <- seq(0, 21, by = 3)
 time_labels <- c(
-  "12 AM", "3 AM", "6 AM", "9 AM", "12 PM",
-  "3 PM", "6 PM", "9 PM"
+  "12 AM",
+  "3 AM",
+  "6 AM",
+  "9 AM",
+  "12 PM",
+  "3 PM",
+  "6 PM",
+  "9 PM"
 )
 
 dc34_colors <- c(
@@ -200,22 +210,22 @@ dc34_colors <- c(
 
 theme_set(
   theme_minimal(base_size = 13) +
-  theme(
-    text = element_text(color = dc34_colors[["navy"]]),
-    plot.title = element_text(
-      color = dc34_colors[["navy"]],
-      face = "bold"
-    ),
-    axis.text = element_text(color = dc34_colors[["navy"]]),
-    axis.title = element_text(color = dc34_colors[["navy"]]),
-    panel.grid.major = element_line(
-      color = alpha(dc34_colors[["mint"]], 0.38)
-    ),
-    panel.grid.minor = element_blank(),
-    legend.position = "bottom",
-    legend.text = element_text(color = dc34_colors[["navy"]]),
-    legend.title = element_text(color = dc34_colors[["navy"]])
-  )
+    theme(
+      text = element_text(color = dc34_colors[["navy"]]),
+      plot.title = element_text(
+        color = dc34_colors[["navy"]],
+        face = "bold"
+      ),
+      axis.text = element_text(color = dc34_colors[["navy"]]),
+      axis.title = element_text(color = dc34_colors[["navy"]]),
+      panel.grid.major = element_line(
+        color = alpha(dc34_colors[["mint"]], 0.38)
+      ),
+      panel.grid.minor = element_blank(),
+      legend.position = "bottom",
+      legend.text = element_text(color = dc34_colors[["navy"]]),
+      legend.title = element_text(color = dc34_colors[["navy"]])
+    )
 )
 ```
 
@@ -364,13 +374,13 @@ sessions_by_location |>
 
 ```{r}
 #| label: tbl-sessions-by-day
-#| tbl-cap: "Scheduled entries and filtered content hours by local start date."
+#| tbl-cap: "Scheduled entries and filtered content hours by local start date (excludes entries over 4 hours)."
 
 sessions_by_day |>
   transmute(
     Date = format(conference_date, "%A, %B %d"),
     `Scheduled entries` = comma(sessions),
-    `Content hours` = number(content_hours, accuracy = 0.1)
+    `Content hours` = number(content_hours, accuracy = 1, big.mark = ",")
   ) |>
   knitr::kable(align = c("l", "r", "r"))
 ```
