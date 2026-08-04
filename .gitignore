@@ -273,6 +273,7 @@ __marimo__/
 data/
 defcon34/data/
 defcon34/data/dc34_schedule.csv
+defcon34/plots/
 
 /.quarto/
 **/*.quarto_ipynb
