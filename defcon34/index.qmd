@@ -25,23 +25,29 @@ library(lubridate)
 #| label: metrics
 #| include: false
 
-scheduled_intervals <- duration_schedule |>
+scheduled_intervals <- report_schedule |>
   filter(
     !is.na(start_pt),
     !is.na(end_pt),
-    end_pt > start_pt
+    end_pt > start_pt,
+    !is.na(duration_minutes_raw),
+    duration_minutes_raw > 0,
+    duration_minutes_raw <= max_session_hours * 60
   )
 
-schedule_bounds <- scheduled_intervals |>
-  summarise(
-    first_start = min(start_pt),
-    last_end = max(end_pt)
-  )
+concurrency_start <- as.POSIXct(
+  paste(conference_start_date, "00:00:00"),
+  tz = conference_tz
+)
+concurrency_end <- as.POSIXct(
+  paste(conference_end_date, "23:55:00"),
+  tz = conference_tz
+)
 
 concurrency <- tibble(
   timestamp = seq(
-    floor_date(schedule_bounds$first_start, unit = "5 minutes"),
-    ceiling_date(schedule_bounds$last_end, unit = "5 minutes"),
+    concurrency_start,
+    concurrency_end,
     by = "5 mins"
   )
 ) |>
@@ -189,14 +195,20 @@ day_levels <- report_schedule |>
   pull(day_label)
 
 schedule_plot_data <- duration_schedule |>
-  filter(!is.na(start_pt)) |>
+  filter(
+    !is.na(start_pt),
+    !is.na(end_pt),
+    end_pt > start_pt,
+    duration_minutes > 0,
+    duration_minutes <= max_session_hours * 60
+  ) |>
   mutate(
     day_label = paste(conference_day, format(conference_date, "%b %d")),
     day_label = factor(day_label, levels = rev(day_levels)),
     plot_duration = duration_minutes
   )
 
-concurrency_plot_data <- active_concurrency |>
+concurrency_plot_data <- concurrency |>
   mutate(
     day_label = paste(conference_day, format(conference_date, "%b %d")),
     day_label = factor(day_label, levels = rev(day_levels))
@@ -229,6 +241,11 @@ dc34_colors <- c(
   magenta = "#E0004E"
 )
 
+source_caption <- paste(
+  "Source: Hacker Tracker schedule export.",
+  "Schedule snapshot August 4, 2026."
+)
+
 theme_set(
   theme_minimal(base_size = 13) +
     theme(
@@ -237,10 +254,19 @@ theme_set(
         color = dc34_colors[["navy"]],
         face = "bold"
       ),
+      plot.subtitle = element_text(
+        color = dc34_colors[["navy"]],
+        margin = margin(b = 10)
+      ),
+      plot.caption = element_text(
+        color = dc34_colors[["navy"]],
+        hjust = 0,
+        margin = margin(t = 12)
+      ),
       axis.text = element_text(color = dc34_colors[["navy"]]),
       axis.title = element_text(color = dc34_colors[["navy"]]),
       panel.grid.major = element_line(
-        color = alpha(dc34_colors[["mint"]], 0.38)
+        color = alpha(dc34_colors[["mint"]], 0.24)
       ),
       panel.grid.minor = element_blank(),
       legend.position = "bottom",
@@ -248,6 +274,45 @@ theme_set(
       legend.title = element_text(color = dc34_colors[["navy"]])
     )
 )
+
+linkedin_theme <- theme_minimal(base_size = 16) +
+  theme(
+    text = element_text(color = dc34_colors[["navy"]]),
+    plot.title = element_text(
+      color = dc34_colors[["navy"]],
+      face = "bold",
+      size = 24,
+      lineheight = 1.05,
+      margin = margin(b = 10)
+    ),
+    plot.subtitle = element_text(
+      color = dc34_colors[["navy"]],
+      size = 15,
+      lineheight = 1.2,
+      margin = margin(b = 22)
+    ),
+    plot.caption = element_text(
+      color = dc34_colors[["navy"]],
+      size = 10.5,
+      hjust = 0,
+      margin = margin(t = 20)
+    ),
+    plot.title.position = "plot",
+    plot.caption.position = "plot",
+    plot.margin = margin(34, 40, 30, 40),
+    plot.background = element_rect(fill = "white", color = NA),
+    panel.background = element_rect(fill = "white", color = NA),
+    axis.text = element_text(color = dc34_colors[["navy"]], size = 13),
+    axis.title = element_text(color = dc34_colors[["navy"]], size = 14),
+    panel.grid.major = element_line(
+      color = alpha(dc34_colors[["mint"]], 0.22)
+    ),
+    panel.grid.minor = element_blank(),
+    legend.position = "bottom",
+    legend.text = element_text(color = dc34_colors[["navy"]], size = 12),
+    legend.title = element_text(color = dc34_colors[["navy"]], size = 12),
+    legend.background = element_rect(fill = "white", color = NA)
+  )
 ```
 
 ```{r}
@@ -258,9 +323,9 @@ theme_set(
 #| fig-width: 10
 #| fig-height: 6
 
-schedule_plot_data |>
+session_timeline_plot <- schedule_plot_data |>
   ggplot(aes(x = start_hour, y = day_label, size = plot_duration)) +
-  geom_point(alpha = 0.45, color = dc34_colors[["blue"]]) +
+  geom_point(alpha = 0.32, color = dc34_colors[["blue"]]) +
   scale_x_continuous(
     breaks = time_breaks,
     labels = time_labels,
@@ -268,16 +333,23 @@ schedule_plot_data |>
     expand = expansion(mult = c(0.01, 0.01))
   ) +
   scale_size_continuous(
-    range = c(1.3, 7),
+    range = c(1.2, 5.5),
     breaks = c(30, 60, 120, 240),
     labels = c("30", "60", "120", "240")
   ) +
   labs(
-    title = "Every scheduled session at DEF CON 34",
+    title = "When DEF CON 34 sessions begin",
+    subtitle = paste(
+      "Bubble size represents session duration.",
+      "Sessions longer than four hours are excluded."
+    ),
     x = "Local start time",
     y = NULL,
-    size = "Minutes"
+    size = "Session duration",
+    caption = source_caption
   )
+
+session_timeline_plot
 ```
 
 ```{r}
@@ -288,9 +360,31 @@ schedule_plot_data |>
 #| fig-width: 10
 #| fig-height: 6
 
-concurrency_plot_data |>
+peak_label <- paste0(
+  comma(peak_concurrency$active_sessions),
+  " active sessions\n",
+  format(peak_concurrency$timestamp, "%A"),
+  " at ",
+  str_remove(format(peak_concurrency$timestamp, "%I:%M %p"), "^0")
+)
+
+peak_label_x <- min(peak_plot_data$time_hour + 2.25, 21.5)
+
+concurrency_plot <- concurrency_plot_data |>
   ggplot(aes(x = time_hour, y = day_label, fill = active_sessions)) +
-  geom_tile() +
+  geom_tile(width = 5 / 60, height = 0.94) +
+  geom_segment(
+    data = peak_plot_data,
+    aes(
+      x = time_hour + 0.12,
+      xend = peak_label_x - 0.08,
+      y = day_label,
+      yend = day_label
+    ),
+    inherit.aes = FALSE,
+    color = dc34_colors[["magenta"]],
+    linewidth = 0.7
+  ) +
   geom_point(
     data = peak_plot_data,
     aes(x = time_hour, y = day_label),
@@ -298,8 +392,20 @@ concurrency_plot_data |>
     shape = 21,
     fill = dc34_colors[["gold"]],
     color = dc34_colors[["magenta"]],
-    size = 3,
-    stroke = 1
+    size = 3.4,
+    stroke = 1.2
+  ) +
+  geom_label(
+    data = peak_plot_data,
+    aes(x = peak_label_x, y = day_label, label = peak_label),
+    inherit.aes = FALSE,
+    hjust = 0,
+    size = 3.7,
+    lineheight = 1.05,
+    color = dc34_colors[["navy"]],
+    fill = alpha("white", 0.94),
+    label.size = 0,
+    label.padding = unit(0.18, "lines")
   ) +
   scale_x_continuous(
     breaks = time_breaks,
@@ -308,17 +414,37 @@ concurrency_plot_data |>
     expand = c(0, 0)
   ) +
   scale_fill_gradientn(
-    colors = unname(
-      dc34_colors[c("navy", "dark_teal", "blue", "mint", "gold")]
-    )
+    colors = c(
+      "white",
+      dc34_colors[["navy"]],
+      dc34_colors[["blue"]],
+      dc34_colors[["mint"]],
+      dc34_colors[["gold"]]
+    ),
+    values = rescale(c(
+      0,
+      1,
+      max(1, peak_concurrency$active_sessions * 0.5),
+      max(1, peak_concurrency$active_sessions * 0.8),
+      peak_concurrency$active_sessions
+    )),
+    limits = c(0, peak_concurrency$active_sessions),
+    na.value = "white"
   ) +
   labs(
     title = "When DEF CON 34 has the most concurrent sessions",
+    subtitle = paste(
+      "Active scheduled sessions measured every 5 minutes.",
+      "Sessions longer than four hours are excluded."
+    ),
     x = "Local time",
     y = NULL,
-    fill = "Active sessions"
+    fill = "Active sessions",
+    caption = source_caption
   ) +
   theme(panel.grid = element_blank())
+
+concurrency_plot
 ```
 
 Across five-minute periods with at least one active session, the schedule
@@ -326,17 +452,17 @@ averages **`r number(concurrency_summary$average, accuracy = 0.1)` concurrent
 sessions** with a median of
 **`r number(concurrency_summary$median, accuracy = 0.1)`**.
 
-## Largest organizations and villages
+## Largest schedule contributors
 
 ```{r}
 #| label: fig-top-organizations
 #| fig-cap: >
-#|   Organizations and villages ranked by scheduled sessions. Organization
-#|   names are preserved from the schedule export.
+#|   Program areas, communities, organizations, and villages ranked by
+#|   scheduled sessions. Names are preserved from the schedule export.
 #| fig-width: 10
 #| fig-height: 6
 
-top_organizations |>
+contributors_plot <- top_organizations |>
   slice_max(sessions, n = 10, with_ties = FALSE) |>
   mutate(
     organization_name = fct_reorder(organization_name, sessions)
@@ -354,11 +480,20 @@ top_organizations |>
     expand = expansion(mult = c(0, 0.12))
   ) +
   labs(
-    title = "Largest organizations and villages",
-    x = "Scheduled sessions",
-    y = NULL
+    title = "Largest contributors to the DEF CON 34 schedule",
+    subtitle = "Top program areas and communities ranked by scheduled sessions.",
+    x = NULL,
+    y = NULL,
+    caption = source_caption
   ) +
-  theme(panel.grid.major.y = element_blank())
+  theme(
+    panel.grid.major.x = element_line(
+      color = alpha(dc34_colors[["mint"]], 0.18)
+    ),
+    panel.grid.major.y = element_blank()
+  )
+
+contributors_plot
 ```
 
 ## Busiest locations
@@ -388,10 +523,94 @@ sessions_by_location |>
   ) +
   labs(
     title = "Where DEF CON 34 sessions happen",
+    subtitle = "Top locations ranked by scheduled sessions.",
     x = "Scheduled sessions",
     y = NULL
   ) +
   theme(panel.grid.major.y = element_blank())
+```
+
+```{r}
+#| label: export-linkedin-plots
+#| include: false
+
+plots_dir <- "defcon34/plots"
+dir.create(plots_dir, recursive = TRUE, showWarnings = FALSE)
+
+linkedin_timeline <- session_timeline_plot +
+  labs(
+    subtitle = paste(
+      "Bubble size represents session duration.",
+      "Sessions longer than four hours are excluded.",
+      sep = "\n"
+    )
+  ) +
+  scale_x_continuous(
+    breaks = seq(0, 24, by = 6),
+    labels = c("12 AM", "6 AM", "12 PM", "6 PM", "12 AM"),
+    limits = c(0, 24),
+    expand = expansion(mult = c(0.01, 0.01))
+  ) +
+  guides(size = guide_legend(nrow = 1)) +
+  linkedin_theme
+
+linkedin_concurrency <- concurrency_plot +
+  labs(
+    title = "When DEF CON 34 has the most\nconcurrent sessions",
+    subtitle = paste(
+      "Active scheduled sessions measured every 5 minutes.",
+      "Sessions longer than four hours are excluded.",
+      sep = "\n"
+    )
+  ) +
+  scale_x_continuous(
+    breaks = seq(0, 24, by = 6),
+    labels = c("12 AM", "6 AM", "12 PM", "6 PM", "12 AM"),
+    limits = c(0, 24),
+    expand = c(0, 0)
+  ) +
+  guides(fill = guide_colorbar(title.position = "top")) +
+  linkedin_theme +
+  theme(panel.grid = element_blank())
+
+linkedin_contributors <- contributors_plot +
+  labs(title = "Largest contributors to the\nDEF CON 34 schedule") +
+  linkedin_theme +
+  theme(
+    axis.text.y = element_text(size = 15),
+    panel.grid.major.x = element_line(
+      color = alpha(dc34_colors[["mint"]], 0.18)
+    ),
+    panel.grid.major.y = element_blank()
+  )
+
+ggsave(
+  file.path(plots_dir, "linkedin-session-start-times.png"),
+  linkedin_timeline,
+  width = 8,
+  height = 10,
+  units = "in",
+  dpi = 135,
+  bg = "white"
+)
+ggsave(
+  file.path(plots_dir, "linkedin-concurrent-sessions.png"),
+  linkedin_concurrency,
+  width = 8,
+  height = 10,
+  units = "in",
+  dpi = 135,
+  bg = "white"
+)
+ggsave(
+  file.path(plots_dir, "linkedin-largest-schedule-contributors.png"),
+  linkedin_contributors,
+  width = 8,
+  height = 10,
+  units = "in",
+  dpi = 135,
+  bg = "white"
+)
 ```
 
 ```{r}
