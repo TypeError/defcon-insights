@@ -25,7 +25,11 @@ dc34_schedule <- read_csv(
     duration_minutes_raw = as.numeric(
       difftime(end_utc, start_utc, units = "mins")
     ),
-    session_duration_valid = duration_minutes_raw > 0 &
+    session_duration_valid = !is.na(start_pt) &
+      !is.na(end_pt) &
+      end_pt > start_pt &
+      !is.na(duration_minutes_raw) &
+      duration_minutes_raw > 0 &
       duration_minutes_raw <= max_session_hours * 60,
     duration_minutes = if_else(
       session_duration_valid,
