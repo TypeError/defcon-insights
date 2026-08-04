@@ -64,7 +64,11 @@ schedule = (
     .with_columns(
         pl.col("start_pt").dt.date().alias("conference_date"),
         (
-            pl.col("duration_hours").gt(0)
+            pl.col("start_pt").is_not_null()
+            & pl.col("end_pt").is_not_null()
+            & pl.col("end_pt").gt(pl.col("start_pt"))
+            & pl.col("duration_hours").is_not_null()
+            & pl.col("duration_hours").gt(0)
             & pl.col("duration_hours").le(MAX_SESSION_HOURS)
         ).alias("valid_session_duration"),
     )
@@ -268,29 +272,29 @@ location_data = (
 )
 ```
 
-## Largest organizations and villages
+## Largest Schedule Contributors
 
 ```{python}
 #| label: tbl-organizations
-#| tbl-cap: "Organizations and villages ranked by scheduled sessions."
+#| tbl-cap: "Organizations, villages, and program areas ranked by scheduled sessions."
 
 organization_table = (
     GT(organization_data)
     .tab_header(
-        title="Largest Organizations and Villages",
+        title="Largest Schedule Contributors",
         subtitle=(
-            "Ranked by scheduled sessions. "
+            "Organizations, villages, and program areas ranked by scheduled sessions. "
             f"Hours include sessions longer than zero and no more than "
             f"{MAX_SESSION_HOURS} hours."
         ),
     )
     .cols_label(
-        organization="Organization / Village",
+        organization="Contributor",
         sessions="Sessions",
         scheduled_hours="Hours",
         speakers="Speakers",
         locations="Locations",
-        daily_activity=activity_heading,
+        daily_activity="Daily distribution",
     )
     .fmt_integer(
         columns=[
@@ -308,9 +312,9 @@ organization_table = (
         plot_type="bar",
         autoscale=True,
         options=nanoplot_options(
-            data_bar_stroke_color=DC34_COLORS["navy"],
+            data_bar_stroke_color=DC34_COLORS["dark_teal"],
             data_bar_stroke_width=2,
-            data_bar_fill_color=DC34_COLORS["magenta"],
+            data_bar_fill_color=DC34_COLORS["blue"],
         ),
     )
     .cols_align(
@@ -353,9 +357,11 @@ organization_table = (
     )
     .tab_source_note(
         source_note=(
-            "Speakers are counted uniquely within each organization. "
+            "Speakers are counted uniquely within each contributor. "
+            f"Hours include sessions longer than zero and no more than {MAX_SESSION_HOURS} hours. "
             "The nanoplot shows session counts from Thursday through Sunday. "
-            "Each nanoplot is independently scaled to emphasize its daily pattern."
+            "Each nanoplot is independently scaled; compare the daily pattern within a row, "
+            "not volume across rows."
         )
     )
 )
