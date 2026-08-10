@@ -44,8 +44,7 @@ theme_set(
 
 ## About
 
-This report looks at activity and sleep data captured by my Oura Ring during
-DEF CON 34, August 6–9, 2026.
+This report looks at activity and sleep data captured by my Oura Ring during DEF CON 34, August 6–9, 2026.
 
 ## By the numbers
 
@@ -56,7 +55,7 @@ DEF CON 34, August 6–9, 2026.
 human_summary <- tibble(
   metric = c(
     "Average daily steps",
-    "Average daily walking miles",
+    "Average daily walking-equivalent miles",
     "Average sleep per night",
     "Average daily active calories",
     "Average bedtime",
@@ -83,23 +82,27 @@ knitr::kable(
 )
 ```
 
-Activity averages cover all four conference dates. Sleep averages cover the
-three nights that began during the conference and ended August 7–9; the August
-6 record reflects the night before DEF CON 34 and is excluded.
+Activity averages cover all four days of DEF CON 34. Sleep averages cover the three nights ending August 7–9. The August 6 record is excluded because it captures the night before the conference. Saturday's activity includes a long run of roughly five miles to the Welcome to Fabulous Las Vegas sign and a walk back. Oura's walking-equivalent distance estimates how far you would have to walk to burn the same calories and it is not the literal distance traveled.
 
-## Daily walking miles
+## Daily walking-equivalent miles
 
 ```{r}
 #| label: plot-daily-walking-miles
-#| fig-cap: "Equivalent walking distance by conference date."
+#| fig-cap: "Walking-equivalent distance by conference date."
 
-ggplot(oura_data, aes(x = date, y = equivalent_walking_distance_miles)) +
+walking_data <- oura_data |>
+  mutate(date = factor(date, levels = rev(sort(unique(date)))))
+
+ggplot(walking_data, aes(x = date, y = equivalent_walking_distance_miles)) +
   geom_col(fill = dc34_colors[["mint"]], width = 0.72) +
+  coord_flip() +
   labs(
     x = NULL,
-    y = "Walking miles"
+    y = "Walking-equivalent miles"
   ) +
-  scale_x_date(date_breaks = "1 day", date_labels = "%a\n%b %d") +
+  scale_x_discrete(
+    labels = function(date) format(as.Date(date), "%a\n%b %d")
+  ) +
   scale_y_continuous(
     labels = number_format(accuracy = 0.1),
     expand = expansion(mult = c(0, 0.08))
