@@ -636,3 +636,5 @@ sessions_by_day |>
 ```
 
 For richer rankings, see the [organization and location tables](table.qmd).
+
+For human insights, see the [activity, sleep, and recovery data](human.qmd) collected by my Oura ring during DEF CON 34.
