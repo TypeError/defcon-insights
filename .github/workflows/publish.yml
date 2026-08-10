@@ -16,9 +16,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
-    permissions:
-      contents: read
-
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -31,40 +28,28 @@ jobs:
       - name: Set up R
         uses: r-lib/actions/setup-r@v2
         with:
-          r-version: release
+          r-version: renv
           use-public-rspm: true
 
-      - name: Install R dependencies
-        uses: r-lib/actions/setup-r-dependencies@v2
-        with:
-          packages: |
-            any::knitr
-            any::rmarkdown
-            any::tidyverse
-            any::lubridate
-            any::scales
+      - name: Restore R dependencies
+        uses: r-lib/actions/setup-renv@v2
 
       - name: Set up Python
         uses: actions/setup-python@v7
         with:
           python-version-file: .python-version
 
-      - name: Install the latest version of uv
-        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.
-        with:
-          enable-cache: true
-
-      - name: Install Python dependencies
-        run: uv sync --locked
+      - name: Set up uv
+        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
 
       - name: Configure GitHub Pages
-        uses: actions/configure-pages@v5
+        uses: actions/configure-pages@v6
 
       - name: Render site
-        run: uv run --locked --no-sync quarto render
+        run: uv run --locked quarto render
 
       - name: Upload site artifact
-        uses: actions/upload-pages-artifact@v4
+        uses: actions/upload-pages-artifact@v5
         with:
           path: _site
 
@@ -84,4 +69,4 @@ jobs:
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
