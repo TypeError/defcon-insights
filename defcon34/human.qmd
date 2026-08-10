@@ -19,13 +19,35 @@ source("defcon34/R/03_bio_data.R")
 
 library(scales)
 library(ggplot2)
+
+dc34_colors <- c(
+  navy = "#0D294A",
+  blue = "#017FA4",
+  mint = "#6CCDB8"
+)
+
+theme_set(
+  theme_minimal(base_size = 13) +
+    theme(
+      text = element_text(color = dc34_colors[["navy"]]),
+      plot.title = element_text(
+        color = dc34_colors[["navy"]],
+        face = "bold"
+      ),
+      axis.text = element_text(color = dc34_colors[["navy"]]),
+      axis.title = element_text(color = dc34_colors[["navy"]]),
+      panel.grid.major.x = element_blank(),
+      panel.grid.minor = element_blank()
+    )
+)
 ```
 
 ## About
 
-A look at the activity, sleep, and recovery data collected by my Oura ring during DEF CON 34 (August 6-9, 2026) to derive insights.
+This report looks at activity and sleep data captured by my Oura Ring during
+DEF CON 34, August 6–9, 2026.
 
-## By the Numbers
+## By the numbers
 
 ```{r}
 #| label: tbl-human-summary
@@ -33,12 +55,12 @@ A look at the activity, sleep, and recovery data collected by my Oura ring durin
 
 human_summary <- tibble(
   metric = c(
-    "Total Steps",
-    "Walking Miles",
-    "Avg Sleep",
-    "Avg Calories",
-    "Avg Bedtime",
-    "Avg Wake Time"
+    "Average daily steps",
+    "Average daily walking miles",
+    "Average sleep per night",
+    "Average daily active calories",
+    "Average bedtime",
+    "Average wake time"
   ),
   value = c(
     comma(activity_avgs$avg_steps, accuracy = 1),
@@ -61,39 +83,44 @@ knitr::kable(
 )
 ```
 
-## Daily Walking Miles
+Activity averages cover all four conference dates. Sleep averages cover the
+three nights that began during the conference and ended August 7–9; the August
+6 record reflects the night before DEF CON 34 and is excluded.
+
+## Daily walking miles
 
 ```{r}
 #| label: plot-daily-walking-miles
+#| fig-cap: "Equivalent walking distance by conference date."
 
 ggplot(oura_data, aes(x = date, y = equivalent_walking_distance_miles)) +
-  geom_col(fill = "#6CCDB8") +
+  geom_col(fill = dc34_colors[["mint"]], width = 0.72) +
   labs(
-    title = "Daily Walking Miles",
-    x = "Date",
-    y = "Walking Miles"
+    x = NULL,
+    y = "Walking miles"
   ) +
-  scale_y_continuous(labels = scales::number_format(accuracy = 0.1)) +
-  theme_minimal()
+  scale_x_date(date_breaks = "1 day", date_labels = "%a\n%b %d") +
+  scale_y_continuous(
+    labels = number_format(accuracy = 0.1),
+    expand = expansion(mult = c(0, 0.08))
+  )
 ```
 
-
-## Daily Sleep Duration
+## Daily sleep duration
 
 ```{r}
 #| label: plot-daily-sleep-duration
-
-sleep_data <- oura_data |>
-  select(date, sleep_hours) |>
-  slice(-1)
+#| fig-cap: "Sleep duration for nights beginning during DEF CON 34."
 
 ggplot(sleep_data, aes(x = date, y = sleep_hours)) +
-  geom_col(fill = "#017FA4") +
+  geom_col(fill = dc34_colors[["blue"]], width = 0.72) +
   labs(
-    title = "Daily Sleep Duration",
-    x = "Date",
-    y = "Sleep Hours"
+    x = NULL,
+    y = "Sleep hours"
   ) +
-  scale_y_continuous(labels = scales::number_format(accuracy = 0.1)) +
-  theme_minimal()
+  scale_x_date(date_breaks = "1 day", date_labels = "%a\n%b %d") +
+  scale_y_continuous(
+    labels = number_format(accuracy = 0.1),
+    expand = expansion(mult = c(0, 0.08))
+  )
 ```
