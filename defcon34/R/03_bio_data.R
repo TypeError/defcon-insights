@@ -1,6 +1,8 @@
 library(tidyverse)
 library(janitor)
 
+conference_start_date <- as.Date("2026-08-06")
+
 oura_data <- read_csv("defcon34/data/oura_2026-08-06_2026-08-09_trends.csv") |>
   clean_names() |>
   select(
@@ -21,6 +23,10 @@ oura_data <- read_csv("defcon34/data/oura_2026-08-06_2026-08-09_trends.csv") |>
       with_tz(tzone = "America/Los_Angeles")
   )
 
+# The August 6 sleep record covers the night before the conference began.
+sleep_data <- oura_data |>
+  filter(date > conference_start_date)
+
 activity_avgs <- oura_data |>
   summarise(
     avg_steps = mean(steps, na.rm = TRUE),
@@ -31,8 +37,7 @@ activity_avgs <- oura_data |>
     avg_activity_burn = mean(activity_burn, na.rm = TRUE)
   )
 
-sleep_avgs <- oura_data |>
-  slice(-1) |>
+sleep_avgs <- sleep_data |>
   summarise(
     avg_sleep_hours = mean(sleep_hours, na.rm = TRUE),
     avg_bedtime_start = mean(bedtime_start, na.rm = TRUE),
