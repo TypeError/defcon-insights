@@ -21,28 +21,20 @@ oura_data <- read_csv("defcon34/data/oura_2026-08-06_2026-08-09_trends.csv") |>
       with_tz(tzone = "America/Los_Angeles")
   )
 
-avg_steps <- oura_data |>
-  summarise(avg_steps = mean(steps, na.rm = TRUE)) |>
-  pull(avg_steps)
-
-sleep_hours <- oura_data |>
-  select(date, sleep_hours) |>
-  slice(-1)
-
-avg_sleep_hours <- sleep_hours |>
-  summarise(avg_sleep_hours = mean(sleep_hours, na.rm = TRUE)) |>
-  pull(avg_sleep_hours)
-
-bed_time <- oura_data |>
-  select(date, bedtime_start, bedtime_end) |>
-  slice(-1)
-
-avg_bed_time <- bed_time |>
+activity_avgs <- oura_data |>
   summarise(
+    avg_steps = mean(steps, na.rm = TRUE),
+    avg_equivalent_walking_miles = mean(
+      equivalent_walking_distance_miles,
+      na.rm = TRUE
+    ),
+    avg_activity_burn = mean(activity_burn, na.rm = TRUE)
+  )
+
+sleep_avgs <- oura_data |>
+  slice(-1) |>
+  summarise(
+    avg_sleep_hours = mean(sleep_hours, na.rm = TRUE),
     avg_bedtime_start = mean(bedtime_start, na.rm = TRUE),
     avg_bedtime_end = mean(bedtime_end, na.rm = TRUE)
-  ) |>
-  mutate(
-    avg_bedtime_start = format(avg_bedtime_start, "%H:%M:%S"),
-    avg_bedtime_end = format(avg_bedtime_end, "%H:%M:%S")
   )
