@@ -32,8 +32,22 @@ theme_set(
       text = element_text(color = dc34_colors[["navy"]]),
       plot.title = element_text(
         color = dc34_colors[["navy"]],
-        face = "bold"
+        face = "bold",
+        size = 18
       ),
+      plot.title.position = "plot",
+      plot.subtitle = element_text(
+        color = dc34_colors[["navy"]],
+        margin = margin(b = 14)
+      ),
+      plot.caption = element_text(
+        color = dc34_colors[["navy"]],
+        hjust = 0,
+        size = 9.5,
+        margin = margin(t = 14)
+      ),
+      plot.caption.position = "plot",
+      plot.margin = margin(16, 20, 12, 16),
       axis.text = element_text(color = dc34_colors[["navy"]]),
       axis.title = element_text(color = dc34_colors[["navy"]]),
       panel.grid.major.x = element_blank(),
@@ -84,21 +98,69 @@ knitr::kable(
 
 Activity averages cover all four days of DEF CON 34. Sleep averages cover the three nights ending August 7–9. The August 6 record is excluded because it captures the night before the conference. Saturday's activity includes a long run of roughly five miles to the Welcome to Fabulous Las Vegas sign and a walk back. Oura's walking-equivalent distance estimates how far you would have to walk to burn the same calories and it is not the literal distance traveled.
 
+## Daily steps
+
+```{r}
+#| label: plot-daily-steps
+#| fig-cap: "Step count by conference date."
+
+activity_plot_data <- oura_data |>
+  mutate(date = factor(date, levels = rev(sort(unique(date)))))
+
+ggplot(activity_plot_data, aes(x = date, y = steps)) +
+  geom_col(fill = dc34_colors[["navy"]], width = 0.72) +
+  geom_text(
+    aes(label = comma(steps, accuracy = 1)),
+    color = "white",
+    fontface = "bold",
+    hjust = 1.15,
+    size = 4.3
+  ) +
+  coord_flip() +
+  labs(
+    title = "Steps at DEF CON 34",
+    subtitle = "Every conference day topped 17,000 steps",
+    caption = "Source: Oura Ring\nStep counts are Oura estimates.",
+    x = NULL,
+    y = NULL
+  ) +
+  scale_x_discrete(
+    labels = function(date) format(as.Date(date), "%a\n%b %d")
+  ) +
+  scale_y_continuous(
+    labels = comma_format(accuracy = 1),
+    expand = expansion(mult = c(0, 0.08))
+  )
+```
+
 ## Daily walking-equivalent miles
 
 ```{r}
 #| label: plot-daily-walking-miles
 #| fig-cap: "Walking-equivalent distance by conference date."
 
-walking_data <- oura_data |>
-  mutate(date = factor(date, levels = rev(sort(unique(date)))))
-
-ggplot(walking_data, aes(x = date, y = equivalent_walking_distance_miles)) +
+ggplot(activity_plot_data, aes(x = date, y = equivalent_walking_distance_miles)) +
   geom_col(fill = dc34_colors[["mint"]], width = 0.72) +
+  geom_text(
+    aes(
+      label = number(
+        equivalent_walking_distance_miles,
+        accuracy = 0.1,
+        suffix = " mi"
+      )
+    ),
+    color = "white",
+    fontface = "bold",
+    hjust = 1.15,
+    size = 4.3
+  ) +
   coord_flip() +
   labs(
+    title = "Walking-equivalent miles at DEF CON 34",
+    subtitle = "Saturday included a five-mile run to the Las Vegas sign and a walk back",
+    caption = "Source: Oura Ring\nEquivalent distance reflects calorie burn, not GPS mileage.",
     x = NULL,
-    y = "Walking-equivalent miles"
+    y = NULL
   ) +
   scale_x_discrete(
     labels = function(date) format(as.Date(date), "%a\n%b %d")
@@ -117,9 +179,19 @@ ggplot(walking_data, aes(x = date, y = equivalent_walking_distance_miles)) +
 
 ggplot(sleep_data, aes(x = date, y = sleep_hours)) +
   geom_col(fill = dc34_colors[["blue"]], width = 0.72) +
+  geom_text(
+    aes(label = number(sleep_hours, accuracy = 0.1, suffix = " hr")),
+    color = "white",
+    fontface = "bold",
+    vjust = 1.5,
+    size = 4.3
+  ) +
   labs(
+    title = "Sleep at DEF CON 34",
+    subtitle = "Nightly total sleep stayed below six hours",
+    caption = "Source: Oura Ring | Total sleep excludes awake time.",
     x = NULL,
-    y = "Sleep hours"
+    y = "Hours slept"
   ) +
   scale_x_date(date_breaks = "1 day", date_labels = "%a\n%b %d") +
   scale_y_continuous(
