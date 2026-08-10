@@ -1,0 +1,99 @@
+---
+title: "DEF CON 34 Human Insights"
+subtitle: "Activity, sleep, and recovery across DEF CON 34"
+format:
+  html:
+    toc: true
+    code-fold: true
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+```{r}
+#| label: setup
+#| include: false
+
+source("defcon34/R/03_bio_data.R")
+
+library(scales)
+library(ggplot2)
+```
+
+## About
+
+A look at the activity, sleep, and recovery data collected by my Oura ring during DEF CON 34 (August 6-9, 2026) to derive insights.
+
+## By the Numbers
+
+```{r}
+#| label: tbl-human-summary
+#| tbl-cap: "Daily averages during DEF CON 34."
+
+human_summary <- tibble(
+  metric = c(
+    "Total Steps",
+    "Walking Miles",
+    "Avg Sleep",
+    "Avg Calories",
+    "Avg Bedtime",
+    "Avg Wake Time"
+  ),
+  value = c(
+    comma(activity_avgs$avg_steps, accuracy = 1),
+    number(
+      activity_avgs$avg_equivalent_walking_miles,
+      accuracy = 0.1,
+      suffix = " mi"
+    ),
+    number(sleep_avgs$avg_sleep_hours, accuracy = 0.1, suffix = " hr"),
+    comma(activity_avgs$avg_activity_burn, accuracy = 1, suffix = " kcal"),
+    format(sleep_avgs$avg_bedtime_start, "%I:%M %p"),
+    format(sleep_avgs$avg_bedtime_end, "%I:%M %p")
+  )
+)
+
+knitr::kable(
+  human_summary,
+  align = c("l", "r"),
+  col.names = c("Metric", "Value")
+)
+```
+
+## Daily Walking Miles
+
+```{r}
+#| label: plot-daily-walking-miles
+
+ggplot(oura_data, aes(x = date, y = equivalent_walking_distance_miles)) +
+  geom_col(fill = "#6CCDB8") +
+  labs(
+    title = "Daily Walking Miles",
+    x = "Date",
+    y = "Walking Miles"
+  ) +
+  scale_y_continuous(labels = scales::number_format(accuracy = 0.1)) +
+  theme_minimal()
+```
+
+
+## Daily Sleep Duration
+
+```{r}
+#| label: plot-daily-sleep-duration
+
+sleep_data <- oura_data |>
+  select(date, sleep_hours) |>
+  slice(-1)
+
+ggplot(sleep_data, aes(x = date, y = sleep_hours)) +
+  geom_col(fill = "#017FA4") +
+  labs(
+    title = "Daily Sleep Duration",
+    x = "Date",
+    y = "Sleep Hours"
+  ) +
+  scale_y_continuous(labels = scales::number_format(accuracy = 0.1)) +
+  theme_minimal()
+```
