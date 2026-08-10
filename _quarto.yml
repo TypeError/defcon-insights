@@ -7,6 +7,7 @@ project:
     - index.qmd
     - defcon34/index.qmd
     - defcon34/table.qmd
+    - defcon34/human.qmd
 
 website:
   title: "DEF CON Insights"
